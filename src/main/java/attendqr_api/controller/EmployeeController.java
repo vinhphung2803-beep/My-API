@@ -2,6 +2,7 @@ package attendqr_api.controller;
 
 import attendqr_api.entity.Employee;
 import attendqr_api.repository.EmployeeRepository;
+import attendqr_api.service.FaceServiceClient;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -21,9 +22,11 @@ import java.util.List;
 public class EmployeeController {
 
     private final EmployeeRepository employeeRepository;
+    private final FaceServiceClient faceClient;
 
-    public EmployeeController(EmployeeRepository employeeRepository) {
+    public EmployeeController(EmployeeRepository employeeRepository, FaceServiceClient faceClient) {
         this.employeeRepository = employeeRepository;
+        this.faceClient = faceClient;
     }
 
     @GetMapping
@@ -64,8 +67,13 @@ public class EmployeeController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Mã nhân viên đã tồn tại.");
         }
 
+        String oldCode = existingEmployee.getEmployeeCode();
+        String newCode = employee.getEmployeeCode().trim();
+        if (!oldCode.equalsIgnoreCase(newCode)) {
+            removeFaceTemplate(oldCode);
+        }
         existingEmployee.setFullName(employee.getFullName().trim());
-        existingEmployee.setEmployeeCode(employee.getEmployeeCode().trim());
+        existingEmployee.setEmployeeCode(newCode);
         existingEmployee.setGender(employee.getGender().trim());
         existingEmployee.setBirthDate(employee.getBirthDate());
         existingEmployee.setEmail(employee.getEmail().trim());
@@ -90,12 +98,22 @@ public class EmployeeController {
                         HttpStatus.NOT_FOUND, "Không tìm thấy nhân viên."));
 
         try {
+            removeFaceTemplate(employee.getEmployeeCode());
             employeeRepository.delete(employee);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Không thể xóa nhân viên vì đang có dữ liệu liên quan.",
                     exception);
+        }
+    }
+
+    /** Xóa embedding cũ trước khi xóa/đổi mã nhân viên; 404 nghĩa là chưa từng đăng ký. */
+    private void removeFaceTemplate(String employeeCode) {
+        try {
+            faceClient.remove(employeeCode);
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode().value() != 404) throw exception;
         }
     }
 

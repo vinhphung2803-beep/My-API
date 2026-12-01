@@ -20,14 +20,13 @@ public final class AccessRules {
     private final List<Rule> rules;
 
     /** @param protectLegacy true: các endpoint cũ (nhân viên, ca làm, báo cáo công...) cũng yêu cầu HR/ADMIN.
-     *                       Kiosk (POST /api/attendance/face, POST /api/face/enroll) luôn công khai vì kiosk không đăng nhập. */
+     *                       Kiosk attendance is public; face enrollment requires HR/ADMIN authentication. */
     public AccessRules(boolean protectLegacy) {
         Level legacy = protectLegacy ? Level.MANAGER : Level.PUBLIC;
         this.rules = List.of(
             // --- công khai
             r(Level.PUBLIC, "/api/auth/login", "POST"),
             r(Level.PUBLIC, "/api/attendance/face", "POST"),   // kiosk chấm công
-            r(Level.PUBLIC, "/api/face/enroll", "POST"),       // kiosk đăng ký khuôn mặt (hành vi cũ)
             // --- chỉ ADMIN
             r(Level.ADMIN_ONLY, "/api/accounts/**"),
             r(Level.ADMIN_ONLY, "/api/payroll/runs/*/finalize", "POST"),
